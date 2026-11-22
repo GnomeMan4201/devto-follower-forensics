@@ -1,0 +1,56 @@
+name: gh-follower-audit
+# GitHub follower audit for the repo owner (or any login you pass).
+# Runs on manual dispatch, or on push to the claude/gh-follower-audit branch.
+# Uses the job's GITHUB_TOKEN (about 1,000 API calls/hour). For a larger
+# budget, add a fine-grained PAT with no scopes as repo secret GH_AUDIT_TOKEN.
+#
+# Public repo = public logs. The script prints aggregates only (no logins).
+# Per-account files are uploaded as an artifact ONLY when the repo is private.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "GitHub login to audit (default: repo owner)"
+        required: false
+      expand:
+        description: "Walk the follow graph of clusters found"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/gh-follower-audit]
+    paths: ["github/**", ".github/workflows/gh-follower-audit.yml"]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Audit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_AUDIT_TOKEN: ${{ secrets.GH_AUDIT_TOKEN }}
+          TARGET: ${{ inputs.target || github.repository_owner }}
+          EXPAND: ${{ github.event_name == 'push' && 'true' || inputs.expand }}
+        run: |
+          mkdir work && cd work
+          umask 077
+          python3 ../github/gh_follower_audit.py "$TARGET" $([ "$EXPAND" = "true" ] && echo --expand)
+          cat gh_summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload per-account results (private repos only)
+        if: ${{ github.event.repository.private }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gh-follower-audit
+          path: |
+            work/gh_followers.csv
+            work/gh_expansion.csv
+            work/gh_clusters.json
+          retention-days: 14
+      - name: Remove caches
+        if: always()
+        run: rm -rf work

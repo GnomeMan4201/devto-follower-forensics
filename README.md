@@ -35,6 +35,12 @@ Run in this order:
 
 `cohort.py` and `baseline.py` have my burst windows and ID range written in as constants. Change them to your own.
 
+## GitHub followers
+
+`github/gh_follower_audit.py` does the same kind of audit for GitHub followers: profile, repos and ~90 days of public events per follower, then coordination clusters (same profile-update minute with near-identical counts, or near-identical repo/follower/following counts). `--expand` walks the follow graph of any cluster to find members that don't follow you. Classes describe follow behaviour: mass-followers are usually real people running follow scripts.
+
+Run it with `.github/workflows/gh-follower-audit.yml` (manual dispatch). In this public repo the run page shows aggregates only; per-account files are uploaded only when the workflow runs in a private repo. Locally: `GITHUB_TOKEN=... python3 github/gh_follower_audit.py YOUR_LOGIN --expand`.
+
 ## Caveats
 
 - DEV's daily analytics has gaps: some days carry views and follows that belong to later days. Date follows with the follower list's own `created_at`.
